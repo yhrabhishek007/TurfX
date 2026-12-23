@@ -1,0 +1,91 @@
+
+.tx-register-shell {
+  min-height: 850px;
+}
+
+.tx-register-wrapper {
+  max-width: 420px;
+}
+
+.tx-register-form .tx-auth-field {
+  margin-bottom: 17px;
+}
+
+.tx-register-form .tx-auth-input-wrap {
+  height: 51px;
+}
+
+.tx-register-form .tx-auth-heading p {
+  margin-bottom: 25px;
+}
+
+.tx-register-form .tx-auth-submit {
+  margin-top: 8px;
+}
+
+/* SUCCESS SCREEN */
+
+.tx-register-success {
+  animation: txAuthAppear 0.7s ease both;
+}
+
+.tx-register-success-icon {
+  width: 65px;
+  height: 65px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(182,243,106,0.12);
+  border: 1px solid rgba(182,243,106,0.4);
+  color: #b6f36a;
+  font-size: 32px;
+  font-weight: 800;
+  margin-bottom: 30px;
+}
+
+.tx-register-success h2 {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 58px;
+  line-height: 0.98;
+  font-weight: 900;
+  margin: 20px 0;
+}
+
+.tx-register-success h2 span {
+  color: #b6f36a;
+}
+
+.tx-register-success p {
+  color: #8d9a90;
+  font-size: 13px;
+  line-height: 1.9;
+  margin-bottom: 30px;
+}
+
+.tx-register-login-link {
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.tx-register-login-link:hover {
+  color: #10200f;
+}
+
+@media (max-width: 650px) {
+  .tx-register-shell {
+    min-height: 100vh;
+  }
+
+  .tx-register-wrapper {
+    max-width: 430px;
+  }
+
+  .tx-register-form .tx-auth-field {
+    margin-bottom: 19px;
+  }
+
+  .tx-register-success h2 {
+    font-size: 51px;
+  }
+}
