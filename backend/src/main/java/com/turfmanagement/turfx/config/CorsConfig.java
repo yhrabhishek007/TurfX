@@ -1,3 +1,4 @@
+
 package com.turfmanagement.turfx.config;
 
 import java.util.List;
@@ -11,26 +12,42 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @Configuration
 public class CorsConfig {
 
-	@Bean
-	public CorsConfigurationSource corsConfigurationSource() {
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
 
-		CorsConfiguration configuration = new CorsConfiguration();
+        CorsConfiguration configuration = new CorsConfiguration();
 
-		// Allow React frontend on different local development ports
-		configuration.setAllowedOriginPatterns(List.of("http://localhost:*", "http://127.0.0.1:*"));
+        // Allow local development and deployed Vercel frontend
+        configuration.setAllowedOriginPatterns(List.of(
+                "http://localhost:*",
+                "http://127.0.0.1:*",
+                "https://turfx-eight.vercel.app"
+        ));
 
-		configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        // Allowed HTTP methods
+        configuration.setAllowedMethods(List.of(
+                "GET",
+                "POST",
+                "PUT",
+                "PATCH",
+                "DELETE",
+                "OPTIONS"
+        ));
 
-		configuration.setAllowedHeaders(List.of("*"));
+        // Allow request headers
+        configuration.setAllowedHeaders(List.of("*"));
 
-		configuration.setExposedHeaders(List.of("Authorization"));
+        // Expose Authorization header
+        configuration.setExposedHeaders(List.of("Authorization"));
 
-		configuration.setAllowCredentials(false);
+        // JWT is sent through Authorization header, not cookies
+        configuration.setAllowCredentials(false);
 
-		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        UrlBasedCorsConfigurationSource source =
+                new UrlBasedCorsConfigurationSource();
 
-		source.registerCorsConfiguration("/**", configuration);
+        source.registerCorsConfiguration("/**", configuration);
 
-		return source;
-	}
+        return source;
+    }
 }
