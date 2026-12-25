@@ -525,11 +525,12 @@ function CustomerDashboard() {
 
                   {unreadCount > 0 && (
                     <button
-                      type="button"
-                      onClick={handleMarkAllNotificationsRead}
-                    >
-                      Mark all read
-                    </button>
+  type="button"
+  className="tx-notification-mark-all"
+  onClick={handleMarkAllNotificationsRead}
+>
+  ✓ Mark all read
+</button>
                   )}
 
                 </div>
@@ -856,9 +857,12 @@ function CustomerDashboard() {
 
                   ) : (
 
-                    <button onClick={() => navigate('/my-bookings')}>
-                      View booking →
-                    </button>
+                   <button
+  className="tx-dashboard-view-booking-button"
+  onClick={() => navigate('/my-bookings')}
+>
+  View Booking <span>→</span>
+</button>
 
                   )}
 

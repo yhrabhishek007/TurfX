@@ -171,7 +171,7 @@ useEffect(() => {
           className="tx-profile-back"
           onClick={() => navigate('/customer/dashboard')}
         >
-          <span>â†</span> Dashboard
+          <span> ← Dashboard</span>
         </button>
       </nav>
 
@@ -189,7 +189,7 @@ useEffect(() => {
           </div>
 
           <div className="tx-profile-heading-icon">
-            <span>âœ¦</span>
+            <span>✦</span>
           </div>
         </div>
 
@@ -202,7 +202,7 @@ useEffect(() => {
 
         {success && (
           <div className="tx-profile-alert tx-profile-success" role="status">
-            <span>âœ“</span>
+            <span>✓</span>
             {success}
           </div>
         )}
@@ -255,7 +255,7 @@ useEffect(() => {
               </div>
 
               <div className="tx-profile-sidebar-note">
-                <span>âœ¦</span>
+<span>YOUR ACCOUNT, YOUR GAME ✦</span>
                 <p>Your TurfX account is your gateway to booking great games.</p>
               </div>
             </aside>
@@ -278,7 +278,7 @@ useEffect(() => {
                     className="tx-profile-edit-btn"
                     onClick={handleEdit}
                   >
-                    <span>âœŽ</span> Edit Profile
+<span>✎</span> Edit Profile
                   </button>
                 )}
               </div>
@@ -376,7 +376,7 @@ useEffect(() => {
               )}
 
               <div className="tx-profile-security-note">
-                <span>ðŸ”’</span>
+<span>🔒</span>
                 <div>
                   <strong>Your information is protected</strong>
                   <p>

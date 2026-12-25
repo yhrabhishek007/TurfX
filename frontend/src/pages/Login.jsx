@@ -1,23 +1,52 @@
 
-import { useState, useContext } from 'react'
+import { useState, useContext, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { AuthContext } from '../context/AuthContext'
+import {
+  verifyLoginOtp,
+  resendLoginOtp
+} from '../services/authService'
 import './Login.css'
 
 function Login() {
 
-  const { login } = useContext(AuthContext)
+  const { login, completeLogin } = useContext(AuthContext)
   const navigate = useNavigate()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+
+  const [otp, setOtp] = useState('')
+  const [challengeToken, setChallengeToken] = useState('')
+
+  const [otpStep, setOtpStep] = useState(false)
+  const [resendTimer, setResendTimer] = useState(60)
+
   const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
   const [loading, setLoading] = useState(false)
 
+  // Resend OTP countdown
+  useEffect(() => {
+
+    if (!otpStep || resendTimer <= 0) return
+
+    const timer = setTimeout(() => {
+      setResendTimer(previous => previous - 1)
+    }, 1000)
+
+    return () => clearTimeout(timer)
+
+  }, [otpStep, resendTimer])
+
+  // Initial login
   const handleSubmit = async (e) => {
+
     e.preventDefault()
+
     setError('')
+    setSuccess('')
 
     if (!email.trim() || !password) {
       setError('Please enter your email and password.')
@@ -25,26 +54,137 @@ function Login() {
     }
 
     try {
+
       setLoading(true)
 
       const data = await login(email.trim(), password)
 
-      if (data.role === 'ADMIN') {
+      if (data.role === 'ADMIN' && data.token) {
+
         navigate('/admin/dashboard')
-      } else if (data.role === 'CUSTOMER') {
-        navigate('/customer/dashboard')
+
+      } else if (
+        data.role === 'CUSTOMER' &&
+        data.otpRequired &&
+        data.challengeToken
+      ) {
+
+        setChallengeToken(data.challengeToken)
+        setOtpStep(true)
+        setResendTimer(60)
+
+        setSuccess('A verification OTP has been sent to your email.')
+
       } else {
-        setError('Your account role is not recognized.')
+
+        setError('Unexpected login response. Please try again.')
+
       }
 
     } catch (err) {
+
       setError(
         err.response?.data?.message ||
         'Login failed. Please check your email and password.'
       )
+
     } finally {
+
       setLoading(false)
+
     }
+  }
+
+  // Verify login OTP
+  const handleVerifyOtp = async (e) => {
+
+    e.preventDefault()
+
+    setError('')
+    setSuccess('')
+
+    if (!/^[0-9]{6}$/.test(otp)) {
+      setError('Please enter a valid 6-digit OTP.')
+      return
+    }
+
+    try {
+
+      setLoading(true)
+
+      const data = await verifyLoginOtp({
+        challengeToken,
+        otp
+      })
+
+      if (!data.token) {
+        setError('Authentication failed. Please log in again.')
+        return
+      }
+
+      completeLogin(data)
+
+      navigate('/customer/dashboard')
+
+    } catch (err) {
+
+      setError(
+        err.response?.data?.message ||
+        'OTP verification failed. Please try again.'
+      )
+
+    } finally {
+
+      setLoading(false)
+
+    }
+  }
+
+  // Resend login OTP
+  const handleResendOtp = async () => {
+
+    setError('')
+    setSuccess('')
+
+    try {
+
+      setLoading(true)
+
+      const data = await resendLoginOtp({
+        challengeToken
+      })
+
+      setOtp('')
+      setResendTimer(60)
+
+      setSuccess(
+        data.message || 'A new OTP has been sent to your email.'
+      )
+
+    } catch (err) {
+
+      setError(
+        err.response?.data?.message ||
+        'Unable to resend OTP. Please try again.'
+      )
+
+    } finally {
+
+      setLoading(false)
+
+    }
+  }
+
+  // Return to credentials screen
+  const handleBackToLogin = () => {
+
+    setOtpStep(false)
+    setOtp('')
+    setChallengeToken('')
+    setError('')
+    setSuccess('')
+    setResendTimer(60)
+
   }
 
   return (
@@ -127,18 +267,29 @@ function Login() {
             <div className="tx-auth-heading">
 
               <span className="tx-auth-eyebrow">
-                WELCOME BACK
+                {otpStep ? 'EMAIL VERIFICATION' : 'WELCOME BACK'}
               </span>
 
               <h2>
-                LET'S GET
-                <br />
-                <span>YOU PLAYING.</span>
+                {otpStep ? (
+                  <>
+                    VERIFY
+                    <br />
+                    <span>YOUR LOGIN.</span>
+                  </>
+                ) : (
+                  <>
+                    LET'S GET
+                    <br />
+                    <span>YOU PLAYING.</span>
+                  </>
+                )}
               </h2>
 
               <p>
-                Sign in to your TurfX account and continue
-                your game.
+                {otpStep
+                  ? `Enter the 6-digit verification code sent to ${email}.`
+                  : 'Sign in to your TurfX account and continue your game.'}
               </p>
 
             </div>
@@ -150,85 +301,172 @@ function Login() {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="tx-auth-form">
+            {success && (
+              <div className="tx-auth-success">
+                {success}
+              </div>
+            )}
 
-              <div className="tx-auth-field">
+            {!otpStep ? (
 
-                <label htmlFor="login-email">
-                  EMAIL ADDRESS
-                </label>
+              <form onSubmit={handleSubmit} className="tx-auth-form">
 
-                <div className="tx-auth-input-wrap">
-                  <span className="tx-auth-input-icon">@</span>
+                <div className="tx-auth-field">
 
-                  <input
-                    id="login-email"
-                    type="email"
-                    placeholder="you@example.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    autoComplete="email"
-                    required
-                  />
+                  <label htmlFor="login-email">
+                    EMAIL ADDRESS
+                  </label>
+
+                  <div className="tx-auth-input-wrap">
+                    <span className="tx-auth-input-icon">@</span>
+
+                    <input
+                      id="login-email"
+                      type="email"
+                      placeholder="you@example.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      autoComplete="email"
+                      required
+                    />
+                  </div>
+
                 </div>
 
-              </div>
+                <div className="tx-auth-field">
 
-              <div className="tx-auth-field">
+                  <label htmlFor="login-password">
+                    PASSWORD
+                  </label>
 
-                <label htmlFor="login-password">
-                  PASSWORD
-                </label>
+                  <div className="tx-auth-input-wrap">
 
-                <div className="tx-auth-input-wrap">
+                    <span className="tx-auth-input-icon">◆</span>
 
-                  <span className="tx-auth-input-icon">◆</span>
+                    <input
+                      id="login-password"
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder="Enter your password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      autoComplete="current-password"
+                      required
+                    />
 
-                  <input
-                    id="login-password"
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder="Enter your password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    autoComplete="current-password"
-                    required
-                  />
+                    <button
+                      type="button"
+                      className="tx-password-toggle"
+                      onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showPassword ? 'HIDE' : 'SHOW'}
+                    </button>
+
+                  </div>
+
+                </div>
+
+                <button
+                  type="submit"
+                  className="tx-auth-submit"
+                  disabled={loading}
+                >
+                  <span>
+                    {loading ? 'SIGNING YOU IN...' : 'SIGN IN TO TURFX'}
+                  </span>
+                  <span className="tx-auth-arrow">↗</span>
+                </button>
+
+              </form>
+
+            ) : (
+
+              <form onSubmit={handleVerifyOtp} className="tx-auth-form">
+
+                <div className="tx-auth-field">
+
+                  <label htmlFor="login-otp">
+                    SIX-DIGIT OTP
+                  </label>
+
+                  <div className="tx-auth-input-wrap">
+
+                    <span className="tx-auth-input-icon">#</span>
+
+                    <input
+                      id="login-otp"
+                      type="text"
+                      placeholder="Enter your 6-digit OTP"
+                      value={otp}
+                      onChange={(e) =>
+                        setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))
+                      }
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      required
+                    />
+
+                  </div>
+
+                </div>
+
+                <button
+                  type="submit"
+                  className="tx-auth-submit"
+                  disabled={loading || otp.length !== 6}
+                >
+                  <span>
+                    {loading ? 'VERIFYING OTP...' : 'VERIFY & SIGN IN'}
+                  </span>
+                  <span className="tx-auth-arrow">↗</span>
+                </button>
+
+                <div className="tx-auth-register">
+
+                  {resendTimer > 0 ? (
+                    <span>
+                      RESEND OTP IN {resendTimer}s
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleResendOtp}
+                      disabled={loading}
+                    >
+                      RESEND OTP
+                    </button>
+                  )}
+
+                </div>
+
+                <div className="tx-auth-register">
 
                   <button
                     type="button"
-                    className="tx-password-toggle"
-                    onClick={() => setShowPassword(!showPassword)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    onClick={handleBackToLogin}
+                    disabled={loading}
                   >
-                    {showPassword ? 'HIDE' : 'SHOW'}
+                    ← BACK TO LOGIN
                   </button>
 
                 </div>
 
+              </form>
+
+            )}
+
+            {!otpStep && (
+              <div className="tx-auth-register">
+
+                <span>NEW TO TURFX?</span>
+
+                <Link to="/register">
+                  CREATE YOUR ACCOUNT <span>↗</span>
+                </Link>
+
               </div>
-
-              <button
-                type="submit"
-                className="tx-auth-submit"
-                disabled={loading}
-              >
-                <span>
-                  {loading ? 'SIGNING YOU IN...' : 'SIGN IN TO TURFX'}
-                </span>
-                <span className="tx-auth-arrow">↗</span>
-              </button>
-
-            </form>
-
-            <div className="tx-auth-register">
-
-              <span>NEW TO TURFX?</span>
-
-              <Link to="/register">
-                CREATE YOUR ACCOUNT <span>↗</span>
-              </Link>
-
-            </div>
+            )}
 
             <div className="tx-auth-bottom">
               <span>SECURE ACCESS</span>

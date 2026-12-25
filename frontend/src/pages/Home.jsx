@@ -116,7 +116,7 @@ function Home() {
         className="tx-profile-button"
         onClick={() => navigate('/my-profile')}
       >
-        <span className="tx-profile-icon">â™™</span>
+<span className="tx-profile-icon">♙</span>
         My Profile
       </button>
     )}
@@ -130,7 +130,7 @@ function Home() {
           ? 'Admin Dashboard'
           : 'Explore venues'
         : 'Sign in'}
-      <span>â†—</span>
+      <span>↗</span>
     </button>
   </div>
 </nav>
@@ -186,16 +186,16 @@ function Home() {
 
           <div className="tx-hero-actions">
             <button onClick={handleExplore} className="tx-primary-button">
-              EXPLORE TURFS <span>â†—</span>
+              EXPLORE TURFS <span></span>
             </button>
 
             <a href="#sports" className="tx-secondary-button">
-              EXPLORE SPORTS <span>â†“</span>
+              Explore Sports →<span></span>
             </a>
           </div>
 
           <div className="tx-hero-note">
-            <span className="tx-note-icon">âŒ–</span>
+<span>✦</span>
             <div>
               <strong>YOUR NEXT GAME STARTS HERE</strong>
               <span>Discover venues for the sport you love.</span>
@@ -223,7 +223,7 @@ function Home() {
 
         <div className="tx-hero-caption">
           <span>MADE FOR THE LOVE OF THE GAME</span>
-          <span>SCROLL TO EXPLORE â†“</span>
+          <span>SCROLL TO EXPLORE ↓</span>
         </div>
       </section>
 
@@ -281,7 +281,7 @@ function Home() {
                   {sport.description}
                 </span>
                 <span className="tx-sport-link">
-                  EXPLORE VENUES <span>â†—</span>
+                  EXPLORE VENUES <span>↗</span>
                 </span>
               </span>
             </button>
@@ -291,7 +291,7 @@ function Home() {
         <div className="tx-sports-footer">
           <span>YOUR SPORT. YOUR PEOPLE. YOUR TURF.</span>
           <button onClick={handleExplore}>
-            VIEW ALL TURFS <span>â†—</span>
+            VIEW ALL TURFS <span>↗</span>
           </button>
         </div>
       </section>
@@ -358,7 +358,7 @@ function Home() {
           </p>
 
           <button onClick={handleExplore} className="tx-primary-button">
-            FIND A TURF <span>â†—</span>
+            FIND A TURF <span>↗</span>
           </button>
         </div>
       </section>
@@ -370,7 +370,7 @@ function Home() {
         <p>Pick your sport. Bring your squad. Find your ground.</p>
 
         <button onClick={handleExplore} className="tx-primary-button">
-          BOOK YOUR TURF <span>â†—</span>
+          BOOK YOUR TURF <span>↗</span>
         </button>
       </section>
 

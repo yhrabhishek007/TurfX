@@ -1,7 +1,11 @@
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { registerCustomer } from '../services/authService'
+import {
+  registerCustomer,
+  verifyEmailOtp,
+  resendEmailOtp
+} from '../services/authService'
 import './Login.css'
 import './Register.css'
 
@@ -21,6 +25,23 @@ function Register() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [registered, setRegistered] = useState(false)
+
+  const [otp, setOtp] = useState('')
+  const [otpLoading, setOtpLoading] = useState(false)
+  const [resendLoading, setResendLoading] = useState(false)
+  const [otpVerified, setOtpVerified] = useState(false)
+  const [resendCooldown, setResendCooldown] = useState(0)
+
+  // OTP resend countdown
+  useEffect(() => {
+    if (resendCooldown <= 0) return
+
+    const timer = setTimeout(() => {
+      setResendCooldown((previous) => Math.max(previous - 1, 0))
+    }, 1000)
+
+    return () => clearTimeout(timer)
+  }, [resendCooldown])
 
   const handleChange = (e) => {
     const { name, value } = e.target
@@ -56,7 +77,8 @@ function Register() {
         email: formData.email.trim()
       })
 
-      setRegistered(true)
+setRegistered(true)
+setResendCooldown(60)
 
     } catch (err) {
       setError(
@@ -68,6 +90,63 @@ function Register() {
       setLoading(false)
     }
   }
+
+  const handleVerifyOtp = async (e) => {
+  e.preventDefault()
+  setError('')
+
+  if (!/^[0-9]{6}$/.test(otp)) {
+    setError('Please enter a valid 6-digit OTP.')
+    return
+  }
+
+  try {
+    setOtpLoading(true)
+
+    await verifyEmailOtp({
+      email: formData.email.trim(),
+      otp: otp
+    })
+
+    setOtpVerified(true)
+
+  } catch (err) {
+    setError(
+      err.response?.data?.message ||
+      err.response?.data?.error ||
+      'OTP verification failed. Please try again.'
+    )
+  } finally {
+    setOtpLoading(false)
+  }
+}
+
+
+const handleResendOtp = async () => {
+  setError('')
+
+  try {
+    setResendLoading(true)
+
+    await resendEmailOtp({
+      email: formData.email.trim()
+    })
+
+    setOtp('')
+    setResendCooldown(60)
+
+
+
+  } catch (err) {
+    setError(
+      err.response?.data?.message ||
+      err.response?.data?.error ||
+      'Unable to resend OTP. Please try again.'
+    )
+  } finally {
+    setResendLoading(false)
+  }
+}
 
   return (
     <div className="tx-auth-page">
@@ -146,37 +225,135 @@ function Register() {
 
           <div className="tx-auth-form-wrapper tx-register-wrapper">
 
-            {registered ? (
 
-              <div className="tx-register-success">
+{otpVerified ? (
 
-                <div className="tx-register-success-icon">
-                  ✓
-                </div>
+  <div className="tx-register-success">
 
-                <span className="tx-auth-eyebrow">
-                  REGISTRATION COMPLETE
-                </span>
+    <div className="tx-register-success-icon">
+      ✓
+    </div>
 
-                <h2>
-                  WELCOME TO
-                  <br />
-                  <span>TURFX.</span>
-                </h2>
+    <span className="tx-auth-eyebrow">
+      EMAIL VERIFIED
+    </span>
 
-                <p>
-                  Your account has been registered successfully.
-                  You're one step closer to your next game!
-                </p>
+    <h2>
+      WELCOME TO
+      <br />
+      <span>TURFX.</span>
+    </h2>
 
-                <Link to="/login" className="tx-auth-submit tx-register-login-link">
-                  <span>CONTINUE TO LOGIN</span>
-                  <span className="tx-auth-arrow">↗</span>
-                </Link>
+    <p>
+      Your email has been successfully verified.
+      Your TurfX account is ready. You're one step
+      closer to your next game!
+    </p>
 
-              </div>
+    <Link to="/login" className="tx-auth-submit tx-register-login-link">
+      <span>CONTINUE TO LOGIN</span>
+      <span className="tx-auth-arrow">↗</span>
+    </Link>
 
-            ) : (
+  </div>
+
+) : registered ? (
+
+  <div className="tx-register-success">
+
+    <div className="tx-register-success-icon">
+      @
+    </div>
+
+    <span className="tx-auth-eyebrow">
+      ONE LAST STEP
+    </span>
+
+    <h2>
+      VERIFY YOUR
+      <br />
+      <span>EMAIL.</span>
+    </h2>
+
+    <p>
+      We've sent a 6-digit verification code to:
+      <br />
+      <strong>{formData.email}</strong>
+    </p>
+
+    {error && (
+      <div className="tx-auth-error" role="alert">
+        <span>!</span>
+        {error}
+      </div>
+    )}
+
+    <form onSubmit={handleVerifyOtp} className="tx-auth-form">
+
+      <div className="tx-auth-field">
+        <label htmlFor="register-otp">
+          ENTER 6-DIGIT OTP
+        </label>
+
+        <div className="tx-auth-input-wrap">
+          <span className="tx-auth-input-icon">#</span>
+
+          <input
+            id="register-otp"
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            placeholder="Enter your OTP"
+            value={otp}
+            onChange={(e) => {
+              setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))
+              setError('')
+            }}
+            maxLength={6}
+            required
+          />
+        </div>
+      </div>
+
+      <button
+        type="submit"
+        className="tx-auth-submit"
+        disabled={otpLoading}
+      >
+        <span>
+          {otpLoading ? 'VERIFYING...' : 'VERIFY MY EMAIL'}
+        </span>
+        <span className="tx-auth-arrow">↗</span>
+      </button>
+
+    </form>
+
+    <div className="tx-auth-register">
+      <span>HAVEN'T RECEIVED THE CODE?</span>
+
+      <button
+        type="button"
+        onClick={handleResendOtp}
+        disabled={resendLoading || resendCooldown > 0}
+      >
+        {resendLoading
+          ? 'SENDING...'
+          : resendCooldown > 0
+            ? `RESEND OTP IN ${resendCooldown}s`
+            : 'RESEND OTP'}
+      </button>
+    </div>
+
+    <div className="tx-auth-bottom">
+      <span>OTP EXPIRES IN 5 MINUTES</span>
+      <span>·</span>
+      <span>SECURE VERIFICATION</span>
+    </div>
+
+  </div>
+
+) : (
+
 
               <>
 

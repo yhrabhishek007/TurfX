@@ -1162,3 +1162,299 @@
     letter-spacing: 0.5px;
   }
 }
+
+
+/* ==========================================
+   TURFX VENUE EXPLORER - PREMIUM REFINEMENT
+========================================== */
+
+/* PAGE POLISH */
+
+.tx-explore-page {
+  scroll-behavior: smooth;
+}
+
+.tx-explore-page button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tx-explore-page button:focus-visible,
+.tx-explore-page input:focus-visible {
+  outline: 2px solid var(--tx-lime);
+  outline-offset: 4px;
+}
+
+/* NAVIGATION */
+
+.tx-explore-nav {
+  position: sticky;
+  top: 0;
+  backdrop-filter: blur(14px);
+  background: rgba(9, 15, 11, 0.96);
+}
+
+.tx-explore-logo {
+  transition: transform 0.25s ease;
+}
+
+.tx-explore-logo:hover {
+  transform: scale(1.04);
+}
+
+/* HERO ANIMATION */
+
+.tx-hero-image {
+  animation: txHeroReveal 1.2s ease both;
+}
+
+.tx-explore-hero-content {
+  animation: txContentReveal 0.8s ease both;
+}
+
+.tx-explore-eyebrow {
+  animation: txContentReveal 0.6s ease both;
+}
+
+.tx-live-dot {
+  animation: txLivePulse 2s ease-in-out infinite;
+}
+
+@keyframes txHeroReveal {
+  from {
+    transform: scale(1.09);
+    opacity: 0.65;
+  }
+  to {
+    transform: scale(1.02);
+    opacity: 1;
+  }
+}
+
+@keyframes txContentReveal {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes txLivePulse {
+  0%, 100% {
+    box-shadow: 0 0 5px var(--tx-lime);
+  }
+  50% {
+    box-shadow: 0 0 17px var(--tx-lime);
+  }
+}
+
+/* HERO BUTTON */
+
+.tx-hero-cta {
+  box-shadow: 0 8px 25px rgba(182, 255, 69, 0.15);
+}
+
+.tx-hero-cta:hover {
+  box-shadow: 0 12px 30px rgba(182, 255, 69, 0.25);
+}
+
+/* SUMMARY NUMBERS */
+
+.tx-explore-summary strong {
+  font-variant-numeric: tabular-nums;
+  transition: color 0.25s ease;
+}
+
+.tx-explore-summary div:hover strong {
+  color: var(--tx-lime);
+}
+
+/* SEARCH PANEL */
+
+.tx-search-panel {
+  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.12);
+}
+
+.tx-search-wrapper {
+  border-radius: 3px;
+}
+
+.tx-search-wrapper:focus-within {
+  box-shadow: 0 0 0 3px rgba(182, 255, 69, 0.07);
+}
+
+.tx-clear-search:hover {
+  color: white;
+}
+
+/* SPORT FILTERS */
+
+.tx-sport-filters button {
+  border-radius: 3px;
+}
+
+.tx-sport-filters button.active {
+  box-shadow: 0 6px 20px rgba(182, 255, 69, 0.13);
+}
+
+.tx-sport-filters button:active {
+  transform: scale(0.97);
+}
+
+/* VENUE CARDS */
+
+.tx-turf-card {
+  border-radius: 5px;
+  display: flex;
+  flex-direction: column;
+}
+
+.tx-turf-visual {
+  flex-shrink: 0;
+}
+
+.tx-turf-details {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.tx-turf-pricing {
+  margin-top: auto;
+}
+
+.tx-turf-card:hover {
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.32);
+}
+
+/* VENUE IMAGE DETAILS */
+
+.tx-turf-category,
+.tx-turf-status {
+  backdrop-filter: blur(10px);
+  border-radius: 3px;
+}
+
+.tx-image-bottom {
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+
+/* VENUE TITLE */
+
+.tx-turf-details h3 {
+  transition: color 0.2s ease;
+}
+
+.tx-turf-card:hover .tx-turf-details h3 {
+  color: var(--tx-lime);
+}
+
+/* PRICING */
+
+.tx-turf-pricing strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* BOOKING BUTTON */
+
+.tx-book-button {
+  border-radius: 3px;
+  position: relative;
+  overflow: hidden;
+}
+
+.tx-book-button:not(:disabled):hover .tx-book-arrow {
+  transform: translate(3px, -3px);
+}
+
+.tx-book-arrow {
+  transition: transform 0.2s ease;
+}
+
+/* LOADING STATE */
+
+.tx-loader {
+  box-shadow: 0 0 20px rgba(182, 255, 69, 0.08);
+}
+
+/* BOTTOM CTA */
+
+.tx-listing-cta {
+  position: relative;
+  overflow: hidden;
+}
+
+.tx-listing-cta > div,
+.tx-listing-cta > button {
+  position: relative;
+  z-index: 1;
+}
+
+.tx-listing-cta button:hover {
+  box-shadow: 0 8px 25px rgba(182, 255, 69, 0.12);
+}
+
+/* FOOTER */
+
+.tx-explore-footer .tx-explore-logo {
+  font-size: 32px;
+}
+
+.tx-explore-footer p {
+  text-align: center;
+}
+
+/* TABLET */
+
+@media (max-width: 850px) {
+  .tx-explore-hero {
+    min-height: 570px;
+  }
+
+  .tx-turf-card:hover {
+    transform: translateY(-3px);
+  }
+}
+
+/* MOBILE */
+
+@media (max-width: 650px) {
+  .tx-explore-nav {
+    backdrop-filter: blur(10px);
+  }
+
+  .tx-explore-hero-content {
+    width: 100%;
+  }
+
+  .tx-explore-summary {
+    padding-top: 18px;
+  }
+
+  .tx-sport-filters button {
+    flex: 0 0 auto;
+  }
+
+  .tx-turf-card:hover {
+    transform: none;
+  }
+
+  .tx-listing-cta button {
+    min-height: 46px;
+  }
+}
+
+/* REDUCED MOTION ACCESSIBILITY */
+
+@media (prefers-reduced-motion: reduce) {
+  .tx-explore-page *,
+  .tx-explore-page *::before,
+  .tx-explore-page *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

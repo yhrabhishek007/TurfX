@@ -1,3 +1,4 @@
+/* REGISTRATION LAYOUT */
 
 .tx-register-shell {
   min-height: 850px;
@@ -12,42 +13,52 @@
 }
 
 .tx-register-form .tx-auth-input-wrap {
-  height: 51px;
-}
-
-.tx-register-form .tx-auth-heading p {
-  margin-bottom: 25px;
+  height: 52px;
 }
 
 .tx-register-form .tx-auth-submit {
-  margin-top: 8px;
+  margin-top: 10px;
 }
 
-/* SUCCESS SCREEN */
+/* REGISTRATION SUCCESS AND OTP SCREENS */
 
 .tx-register-success {
   animation: txAuthAppear 0.7s ease both;
 }
 
 .tx-register-success-icon {
-  width: 65px;
-  height: 65px;
+  width: 72px;
+  height: 72px;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: rgba(182,243,106,0.12);
-  border: 1px solid rgba(182,243,106,0.4);
+  background: rgba(182,243,106,0.10);
+  border: 1px solid rgba(182,243,106,0.45);
   color: #b6f36a;
-  font-size: 32px;
+  font-size: 34px;
   font-weight: 800;
   margin-bottom: 30px;
+  box-shadow: 0 0 35px rgba(182,243,106,0.10);
+  animation: txSuccessPop 0.55s ease both;
+}
+
+@keyframes txSuccessPop {
+  from {
+    opacity: 0;
+    transform: scale(0.65);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .tx-register-success h2 {
   font-family: 'Barlow Condensed', sans-serif;
-  font-size: 58px;
+  font-size: 60px;
   line-height: 0.98;
   font-weight: 900;
+  letter-spacing: -0.5px;
   margin: 20px 0;
 }
 
@@ -62,6 +73,13 @@
   margin-bottom: 30px;
 }
 
+.tx-register-success p strong {
+  color: #d3e8c7;
+  overflow-wrap: anywhere;
+}
+
+/* CONTINUE TO LOGIN */
+
 .tx-register-login-link {
   display: flex;
   align-items: center;
@@ -70,6 +88,82 @@
 
 .tx-register-login-link:hover {
   color: #10200f;
+}
+
+/* OTP INPUT */
+
+.tx-register-success .tx-auth-field {
+  margin: 28px 0 20px;
+}
+
+.tx-register-success .tx-auth-input-wrap {
+  height: 58px;
+  border-radius: 9px;
+}
+
+.tx-register-success .tx-auth-input-wrap input {
+  letter-spacing: 7px;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.tx-register-success .tx-auth-input-wrap:focus-within {
+  box-shadow:
+    0 0 0 4px rgba(182,243,106,0.09),
+    0 0 22px rgba(182,243,106,0.06);
+}
+
+.tx-register-success .tx-auth-submit {
+  margin-top: 10px;
+}
+
+/* RESEND OTP */
+
+.tx-register-success .tx-auth-register {
+  margin-top: 28px;
+}
+
+.tx-register-success .tx-auth-register button {
+  display: block;
+  width: fit-content;
+  margin-top: 5px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #b6f36a;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: color 0.2s ease, opacity 0.2s ease;
+}
+
+.tx-register-success .tx-auth-register button:hover:not(:disabled) {
+  color: #d6ffa5;
+}
+
+.tx-register-success .tx-auth-register button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* SECURITY FOOTER */
+
+.tx-register-success .tx-auth-bottom {
+  margin-top: 30px;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 900px) {
+  .tx-register-shell {
+    min-height: 850px;
+  }
+
+  .tx-register-wrapper {
+    max-width: 420px;
+  }
 }
 
 @media (max-width: 650px) {
@@ -87,5 +181,25 @@
 
   .tx-register-success h2 {
     font-size: 51px;
+  }
+
+  .tx-register-success-icon {
+    width: 65px;
+    height: 65px;
+  }
+
+  .tx-register-success .tx-auth-input-wrap {
+    height: 53px;
+  }
+}
+
+@media (max-width: 380px) {
+  .tx-register-success h2 {
+    font-size: 45px;
+  }
+
+  .tx-register-success .tx-auth-input-wrap input {
+    letter-spacing: 5px;
+    font-size: 18px;
   }
 }
