@@ -26,10 +26,15 @@
 
 | Component | URL |
 |---|---|
-| Frontend | [TurfX Live Demo](YOUR_VERCEL_URL) |
-| Backend API | https://turfx-backend-0965.onrender.com |
-| Backend Health | https://turfx-backend-0965.onrender.com/actuator/health |
-| GitHub Repository | https://github.com/yhrabhishek007/TurfX |
+| Frontend – Live Demo | [TurfX Application](https://turfx-eight.vercel.app/) |
+| Backend – Swagger API Documentation | [Swagger UI](https://turfx-backend-0965.onrender.com/swagger-ui/index.html) |
+| Backend – Health Check | [Actuator Health](https://turfx-backend-0965.onrender.com/actuator/health) |
+| GitHub Repository | [TurfX Source Code](https://github.com/yhrabhishek007/TurfX) |
+
+**Deployment Architecture:**
+- Frontend: Vercel
+- Backend: Render
+- Database: TiDB Cloud
 
 **Note:** The backend is hosted on Render's free tier and may take some time to respond after a period of inactivity.
 
