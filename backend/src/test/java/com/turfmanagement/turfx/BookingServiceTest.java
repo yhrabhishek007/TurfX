@@ -22,6 +22,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.context.ApplicationEventPublisher;
 
 import com.turfmanagement.turfx.dto.CreateBookingRequest;
 import com.turfmanagement.turfx.entity.Booking;
@@ -36,6 +37,7 @@ import com.turfmanagement.turfx.repository.BookingRepository;
 import com.turfmanagement.turfx.repository.CustomerRepository;
 import com.turfmanagement.turfx.repository.TurfRepository;
 import com.turfmanagement.turfx.service.BookingServiceImpl;
+import com.turfmanagement.turfx.entity.SportType;
 
 @ExtendWith(MockitoExtension.class)
 class BookingServiceTest {
@@ -48,6 +50,9 @@ class BookingServiceTest {
 
 	@Mock
 	private CustomerRepository customerRepository;
+
+	@Mock
+	private ApplicationEventPublisher eventPublisher;
 
 	@InjectMocks
 	private BookingServiceImpl bookingService;
@@ -77,45 +82,39 @@ class BookingServiceTest {
 	@Test
 	void testCheckAvailabilityWhenSlotIsAlreadyBooked() {
 
-		// Arrange
-		Turf turf = new Turf();
-
-		turf.setIsActive(true);
-		turf.setOpeningTime(LocalTime.of(6, 0));
-		turf.setClosingTime(LocalTime.of(23, 0));
+		Turf turf = createActiveTurf();
+		LocalDate bookingDate = LocalDate.now().plusDays(2);
 
 		when(turfRepository.findById(1L)).thenReturn(Optional.of(turf));
+
 		when(bookingRepository
-				.existsByTurf_TurfIdAndBookingDateAndBookingStatusAndStartTimeLessThanAndEndTimeGreaterThan(1L,
-						LocalDate.of(2026, 12, 1), BookingStatus.BOOKED, LocalTime.of(12, 0), LocalTime.of(10, 0)))
+				.existsByTurf_TurfIdAndBookingDateAndBookingStatusAndStartTimeLessThanAndEndTimeGreaterThan(
+						1L, bookingDate, BookingStatus.BOOKED,
+						LocalTime.of(12, 0), LocalTime.of(10, 0)))
 				.thenReturn(true);
 
-		// Act
-		boolean available = bookingService.checkAvailability(1L, LocalDate.of(2026, 12, 1), LocalTime.of(10, 0),
-				LocalTime.of(12, 0));
+		boolean available = bookingService.checkAvailability(
+				1L, bookingDate, LocalTime.of(10, 0), LocalTime.of(12, 0));
 
-		// Assert
 		assertFalse(available);
 	}
 
 	@Test
 	void testCheckAvailabilityWhenSlotIsFree() {
 
-		Turf turf = new Turf();
-
-		turf.setIsActive(true);
-		turf.setOpeningTime(LocalTime.of(6, 0));
-		turf.setClosingTime(LocalTime.of(23, 0));
+		Turf turf = createActiveTurf();
+		LocalDate bookingDate = LocalDate.now().plusDays(2);
 
 		when(turfRepository.findById(1L)).thenReturn(Optional.of(turf));
 
 		when(bookingRepository
-				.existsByTurf_TurfIdAndBookingDateAndBookingStatusAndStartTimeLessThanAndEndTimeGreaterThan(1L,
-						LocalDate.of(2026, 12, 1), BookingStatus.BOOKED, LocalTime.of(12, 0), LocalTime.of(10, 0)))
+				.existsByTurf_TurfIdAndBookingDateAndBookingStatusAndStartTimeLessThanAndEndTimeGreaterThan(
+						1L, bookingDate, BookingStatus.BOOKED,
+						LocalTime.of(12, 0), LocalTime.of(10, 0)))
 				.thenReturn(false);
 
-		boolean available = bookingService.checkAvailability(1L, LocalDate.of(2026, 12, 1), LocalTime.of(10, 0),
-				LocalTime.of(12, 0));
+		boolean available = bookingService.checkAvailability(
+				1L, bookingDate, LocalTime.of(10, 0), LocalTime.of(12, 0));
 
 		assertTrue(available);
 	}
@@ -140,6 +139,14 @@ class BookingServiceTest {
 
 		booking.setCustomer(customer);
 		booking.setBookingStatus(BookingStatus.BOOKED);
+
+		Turf turf = createActiveTurf();
+		turf.setTurfName("Test Turf");
+		booking.setTurf(turf);
+
+		booking.setBookingDate(LocalDate.now().plusDays(2));
+		booking.setStartTime(LocalTime.of(10, 0));
+		booking.setEndTime(LocalTime.of(12, 0));
 
 		when(bookingRepository.findById(1L)).thenReturn(Optional.of(booking));
 
@@ -182,6 +189,15 @@ class BookingServiceTest {
 
 		booking.setCustomer(customer);
 		booking.setBookingStatus(BookingStatus.BOOKED);
+
+		Turf turf = createActiveTurf();
+		turf.setTurfName("Test Turf");
+		booking.setTurf(turf);
+
+		// Add these three lines
+		booking.setBookingDate(LocalDate.now().plusDays(2));
+		booking.setStartTime(LocalTime.of(10, 0));
+		booking.setEndTime(LocalTime.of(12, 0));
 
 		when(bookingRepository.findById(1L)).thenReturn(Optional.of(booking));
 
@@ -251,6 +267,7 @@ class BookingServiceTest {
 
 		turf.setTurfId(1L);
 		turf.setIsActive(true);
+		turf.setSportType(SportType.CRICKET);
 		turf.setOpeningTime(LocalTime.of(6, 0));
 		turf.setClosingTime(LocalTime.of(23, 0));
 		turf.setWeekdayPrice(new BigDecimal("100"));
@@ -448,8 +465,8 @@ class BookingServiceTest {
 		booking.setBookingStatus(BookingStatus.BOOKED);
 
 		booking.setBookingDate(LocalDate.now().plusDays(2));
-		booking.setStartTime(LocalTime.of(14, 0));
-		booking.setEndTime(LocalTime.of(16, 0));
+		booking.setStartTime(LocalTime.of(10, 0));
+		booking.setEndTime(LocalTime.of(12, 0));
 
 		return booking;
 	}

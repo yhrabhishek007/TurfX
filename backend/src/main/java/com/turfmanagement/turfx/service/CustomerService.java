@@ -1,34 +1,49 @@
+
 package com.turfmanagement.turfx.service;
 
 import java.util.List;
 
 import com.turfmanagement.turfx.dto.LoginRequest;
 import com.turfmanagement.turfx.dto.LoginResponse;
+import com.turfmanagement.turfx.dto.LoginResult;
 import com.turfmanagement.turfx.dto.RegisterAdminRequest;
+import com.turfmanagement.turfx.dto.RegistrationResponse;
+import com.turfmanagement.turfx.dto.ResendEmailOtpRequest;
+import com.turfmanagement.turfx.dto.ResendLoginOtpRequest;
 import com.turfmanagement.turfx.dto.UpdateCustomerRequest;
+import com.turfmanagement.turfx.dto.VerifyEmailOtpRequest;
+import com.turfmanagement.turfx.dto.VerifyLoginOtpRequest;
 import com.turfmanagement.turfx.entity.Customer;
 
 public interface CustomerService {
 
-	Customer registerCustomer(Customer customer);
+    RegistrationResponse registerCustomer(Customer customer);
 
-	Customer registerAdmin(RegisterAdminRequest request);
+    RegistrationResponse verifyEmailOtp(VerifyEmailOtpRequest request);
 
-	List<Customer> getAllCustomers();
+    RegistrationResponse resendEmailOtp(ResendEmailOtpRequest request);
 
-	Customer getCustomerById(Long id, String email, boolean isAdmin);
+    Customer registerAdmin(RegisterAdminRequest request);
 
-	Customer updateCustomerById(Customer customer, Long id, String email, boolean isAdmin);
+    List<Customer> getAllCustomers();
 
-	void deleteCustomerById(Long id);
+    Customer getCustomerById(Long id, String email, boolean isAdmin);
 
-	boolean existsByEmail(String email);
+    Customer updateCustomerById(Customer customer, Long id, String email, boolean isAdmin);
 
-	Customer getCustomerByEmail(String email);
+    void deleteCustomerById(Long id);
 
-	List<Customer> searchCustomersByName(String name);
+    boolean existsByEmail(String email);
 
-	LoginResponse loginCustomer(LoginRequest request);
+    Customer getCustomerByEmail(String email);
 
-	Customer updateMyProfile(UpdateCustomerRequest request, String email);
+    List<Customer> searchCustomersByName(String name);
+
+    LoginResult loginCustomer(LoginRequest request);
+
+    LoginResponse verifyLoginOtp(VerifyLoginOtpRequest request);
+
+    RegistrationResponse resendLoginOtp(ResendLoginOtpRequest request);
+
+    Customer updateMyProfile(UpdateCustomerRequest request, String email);
 }

@@ -14,6 +14,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import static org.mockito.ArgumentMatchers.eq;
+
 import java.util.List;
 import java.util.Optional;
 
@@ -28,14 +30,20 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.turfmanagement.turfx.dto.LoginRequest;
 import com.turfmanagement.turfx.dto.LoginResponse;
+import com.turfmanagement.turfx.dto.LoginResult;
+import com.turfmanagement.turfx.dto.RegistrationResponse;
 import com.turfmanagement.turfx.entity.Customer;
+import com.turfmanagement.turfx.entity.EmailVerificationOtp;
 import com.turfmanagement.turfx.exception.BadRequestException;
 import com.turfmanagement.turfx.exception.BookingConflictException;
 import com.turfmanagement.turfx.exception.ResourceNotFoundException;
 import com.turfmanagement.turfx.repository.BookingRepository;
 import com.turfmanagement.turfx.repository.CustomerRepository;
+import com.turfmanagement.turfx.repository.EmailVerificationOtpRepository;
+import com.turfmanagement.turfx.repository.LoginOtpRepository;
 import com.turfmanagement.turfx.security.JwtService;
 import com.turfmanagement.turfx.service.CustomerServiceImpl;
+import com.turfmanagement.turfx.service.EmailService;
 
 @ExtendWith(MockitoExtension.class)
 class CustomerServiceTest {
@@ -51,6 +59,15 @@ class CustomerServiceTest {
 
 	@Mock
 	private JwtService jwtService;
+
+	@Mock
+	private EmailVerificationOtpRepository otpRepository;
+
+	@Mock
+	private LoginOtpRepository loginOtpRepository;
+
+	@Mock
+	private EmailService emailService;
 
 	@InjectMocks
 	private CustomerServiceImpl customerService;
@@ -75,19 +92,30 @@ class CustomerServiceTest {
 
 		when(customerRepository.existsByEmail(customer.getEmail())).thenReturn(false);
 
-		when(passwordEncoder.encode("password123")).thenReturn("encodedPassword");
+		when(passwordEncoder.encode(anyString())).thenReturn("encodedPassword");
 
-		when(customerRepository.save(any(Customer.class))).thenAnswer(invocation -> invocation.getArgument(0));
+		when(customerRepository.save(any(Customer.class)))
+				.thenAnswer(invocation -> invocation.getArgument(0));
 
-		Customer savedCustomer = customerService.registerCustomer(customer);
+		RegistrationResponse response = customerService.registerCustomer(customer);
 
-		assertNotNull(savedCustomer);
-		assertEquals("Abhishek", savedCustomer.getCustomerName());
-		assertEquals("abhishek@gmail.com", savedCustomer.getEmail());
+		assertNotNull(response);
+		assertEquals("abhishek@gmail.com", response.getEmail());
+		assertTrue(response.getMessage().contains("Registration successful"));
+
+		assertEquals("CUSTOMER", customer.getRole());
+		assertFalse(customer.isEmailVerified());
+		assertEquals("encodedPassword", customer.getPasswordHash());
 
 		verify(customerRepository).existsByEmail("abhishek@gmail.com");
 		verify(passwordEncoder).encode("password123");
 		verify(customerRepository).save(customer);
+		verify(otpRepository).save(any(EmailVerificationOtp.class));
+
+		verify(emailService).sendEmailVerificationOtp(
+				eq("abhishek@gmail.com"),
+				eq("Abhishek"),
+				anyString());
 	}
 
 	// Test 2: Customer role should automatically be CUSTOMER
@@ -97,14 +125,15 @@ class CustomerServiceTest {
 		Customer customer = createValidCustomer();
 
 		when(customerRepository.existsByEmail(customer.getEmail())).thenReturn(false);
-
 		when(passwordEncoder.encode(anyString())).thenReturn("encodedPassword");
+		when(customerRepository.save(any(Customer.class)))
+				.thenAnswer(invocation -> invocation.getArgument(0));
 
-		when(customerRepository.save(any(Customer.class))).thenAnswer(invocation -> invocation.getArgument(0));
+		RegistrationResponse response = customerService.registerCustomer(customer);
 
-		Customer savedCustomer = customerService.registerCustomer(customer);
-
-		assertEquals("CUSTOMER", savedCustomer.getRole());
+		assertNotNull(response);
+		assertEquals("CUSTOMER", customer.getRole());
+		assertFalse(customer.isEmailVerified());
 	}
 
 	// Test 3: Password should be encoded before saving
@@ -114,10 +143,9 @@ class CustomerServiceTest {
 		Customer customer = createValidCustomer();
 
 		when(customerRepository.existsByEmail(customer.getEmail())).thenReturn(false);
-
-		when(passwordEncoder.encode("password123")).thenReturn("encodedPassword");
-
-		when(customerRepository.save(any(Customer.class))).thenAnswer(invocation -> invocation.getArgument(0));
+		when(passwordEncoder.encode(anyString())).thenReturn("encodedPassword");
+		when(customerRepository.save(any(Customer.class)))
+				.thenAnswer(invocation -> invocation.getArgument(0));
 
 		customerService.registerCustomer(customer);
 
@@ -128,8 +156,7 @@ class CustomerServiceTest {
 		Customer savedCustomer = captor.getValue();
 
 		assertEquals("encodedPassword", savedCustomer.getPasswordHash());
-
-		verify(passwordEncoder).encode("password123");
+		verify(passwordEncoder, times(2)).encode(anyString());
 	}
 
 	// Test 4: Duplicate email should throw BookingConflictException
@@ -167,40 +194,48 @@ class CustomerServiceTest {
 
 		inOrder.verify(customerRepository).existsByEmail("abhishek@gmail.com");
 
-		inOrder.verify(passwordEncoder).encode("password123");
+		verify(passwordEncoder, times(2)).encode(anyString());
 
 		inOrder.verify(customerRepository).save(customer);
 	}
 
 	// Test 6: Successful customer login
+	// Test 6: Successful customer login sends OTP
 	@Test
 	void testLoginCustomerSuccessfully() {
 
 		Customer customer = createValidCustomer();
 		customer.setCustomerId(1L);
 		customer.setRole("CUSTOMER");
+		customer.setEmailVerified(true);
 
 		LoginRequest request = new LoginRequest();
 		request.setEmail("abhishek@gmail.com");
 		request.setPassword("password123");
 
-		when(customerRepository.findByEmail("abhishek@gmail.com")).thenReturn(Optional.of(customer));
+		when(customerRepository.findByEmail("abhishek@gmail.com"))
+				.thenReturn(Optional.of(customer));
 
-		when(passwordEncoder.matches("password123", "password123")).thenReturn(true);
+		when(passwordEncoder.matches("password123", "password123"))
+				.thenReturn(true);
 
-		when(jwtService.generateToken("abhishek@gmail.com")).thenReturn("mock.jwt.token");
+		when(passwordEncoder.encode(anyString()))
+				.thenReturn("encodedOtpHash");
 
-		LoginResponse response = customerService.loginCustomer(request);
+		LoginResult response = customerService.loginCustomer(request);
 
 		assertNotNull(response);
-		assertEquals("mock.jwt.token", response.getToken());
-		assertEquals("Bearer", response.getTokenType());
-		assertEquals(1L, response.getCustomerId());
-		assertEquals("Abhishek", response.getCustomerName());
+		assertTrue(response.isOtpRequired());
 		assertEquals("abhishek@gmail.com", response.getEmail());
-		assertEquals("CUSTOMER", response.getRole());
+		assertNotNull(response.getChallengeToken());
+		assertEquals(null, response.getToken());
 
-		verify(jwtService).generateToken("abhishek@gmail.com");
+		verify(emailService).sendLoginOtp(
+				eq("abhishek@gmail.com"),
+				eq("Abhishek"),
+				anyString());
+
+		verify(jwtService, never()).generateToken(anyString());
 	}
 
 	// Test 7: Login with email that does not exist
@@ -238,49 +273,64 @@ class CustomerServiceTest {
 		verify(jwtService, never()).generateToken(anyString());
 	}
 
-	// Test 9: JWT token should be generated after successful authentication
+	// Test 9: Admin login generates JWT immediately
 	@Test
-	void testLoginCustomerGeneratesJwtToken() {
+	void testAdminLoginGeneratesJwtToken() {
 
 		Customer customer = createValidCustomer();
+		customer.setRole("ADMIN");
+		customer.setCustomerId(1L);
 
 		LoginRequest request = new LoginRequest();
 		request.setEmail("abhishek@gmail.com");
 		request.setPassword("password123");
 
-		when(customerRepository.findByEmail("abhishek@gmail.com")).thenReturn(Optional.of(customer));
+		when(customerRepository.findByEmail("abhishek@gmail.com"))
+				.thenReturn(Optional.of(customer));
 
-		when(passwordEncoder.matches("password123", "password123")).thenReturn(true);
+		when(passwordEncoder.matches("password123", "password123"))
+				.thenReturn(true);
 
-		when(jwtService.generateToken("abhishek@gmail.com")).thenReturn("generated.jwt.token");
+		when(jwtService.generateToken("abhishek@gmail.com"))
+				.thenReturn("generated.jwt.token");
 
-		customerService.loginCustomer(request);
+		LoginResult response = customerService.loginCustomer(request);
 
-		verify(jwtService, times(1)).generateToken("abhishek@gmail.com");
+		assertNotNull(response);
+		assertFalse(response.isOtpRequired());
+		assertEquals("generated.jwt.token", response.getToken());
+
+		verify(jwtService).generateToken("abhishek@gmail.com");
+		verify(emailService, never()).sendLoginOtp(
+				anyString(), anyString(), anyString());
 	}
 
-	// Test 10: Login response should contain the correct token expiry
+	// Test 10: Admin login response should contain correct token expiry
 	@Test
 	void testLoginCustomerReturnsCorrectTokenExpiry() {
 
 		Customer customer = createValidCustomer();
+		customer.setRole("ADMIN");
 
 		LoginRequest request = new LoginRequest();
 		request.setEmail("abhishek@gmail.com");
 		request.setPassword("password123");
 
-		when(customerRepository.findByEmail("abhishek@gmail.com")).thenReturn(Optional.of(customer));
+		when(customerRepository.findByEmail("abhishek@gmail.com"))
+				.thenReturn(Optional.of(customer));
 
-		when(passwordEncoder.matches("password123", "password123")).thenReturn(true);
+		when(passwordEncoder.matches("password123", "password123"))
+				.thenReturn(true);
 
-		when(jwtService.generateToken("abhishek@gmail.com")).thenReturn("generated.jwt.token");
+		when(jwtService.generateToken("abhishek@gmail.com"))
+				.thenReturn("generated.jwt.token");
 
-		// Manually inject JWT expiration for Mockito test
 		ReflectionTestUtils.setField(customerService, "jwtExpiration", 86400000L);
 
-		LoginResponse response = customerService.loginCustomer(request);
+		LoginResult response = customerService.loginCustomer(request);
 
 		assertEquals(86400L, response.getExpiresIn());
+		assertEquals("generated.jwt.token", response.getToken());
 	}
 
 	// Test 11: Get all customers successfully

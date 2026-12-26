@@ -28,10 +28,12 @@ public class EmailService {
             .connectTimeout(Duration.ofSeconds(10))
             .build();
 
-    @Value("${RESEND_API_KEY:}")
-    private String resendApiKey;
 
-   @Value("${RESEND_FROM_EMAIL:onboarding@resend.dev}")
+// Resend API Configuration
+@Value("${RESEND_API_KEY:}")
+private String resendApiKey;
+
+@Value("${RESEND_FROM_EMAIL:onboarding@resend.dev}")
 private String senderEmail;
 
     // Common method to send email through Resend API

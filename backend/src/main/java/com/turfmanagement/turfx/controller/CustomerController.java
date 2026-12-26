@@ -1,3 +1,4 @@
+
 package com.turfmanagement.turfx.controller;
 
 import java.util.List;
@@ -14,9 +15,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.turfmanagement.turfx.dto.LoginRequest;
+import com.turfmanagement.turfx.dto.LoginResult;
 import com.turfmanagement.turfx.dto.LoginResponse;
 import com.turfmanagement.turfx.dto.RegisterAdminRequest;
+import com.turfmanagement.turfx.dto.RegistrationResponse;
+import com.turfmanagement.turfx.dto.ResendEmailOtpRequest;
+import com.turfmanagement.turfx.dto.ResendLoginOtpRequest;
 import com.turfmanagement.turfx.dto.UpdateCustomerRequest;
+import com.turfmanagement.turfx.dto.VerifyEmailOtpRequest;
+import com.turfmanagement.turfx.dto.VerifyLoginOtpRequest;
 import com.turfmanagement.turfx.entity.Customer;
 import com.turfmanagement.turfx.service.CustomerService;
 
@@ -26,84 +33,111 @@ import jakarta.validation.Valid;
 @RequestMapping("/customer")
 public class CustomerController {
 
-	private final CustomerService customerService;
+    private final CustomerService customerService;
 
-	public CustomerController(CustomerService customerService) {
-		this.customerService = customerService;
-	}
+    public CustomerController(CustomerService customerService) {
+        this.customerService = customerService;
+    }
 
-	@PostMapping("/registerCustomer")
-	public Customer registerCustomer(@Valid @RequestBody Customer customer) {
-		return customerService.registerCustomer(customer);
-	}
+    @PostMapping("/registerCustomer")
+    public RegistrationResponse registerCustomer(@Valid @RequestBody Customer customer) {
+        return customerService.registerCustomer(customer);
+    }
 
-	@PreAuthorize("hasRole('ADMIN')")
-	@GetMapping("/getAllCustomers")
-	public List<Customer> getAllCustomers() {
-		return customerService.getAllCustomers();
-	}
+    @PostMapping("/verifyEmailOtp")
+    public RegistrationResponse verifyEmailOtp(
+            @Valid @RequestBody VerifyEmailOtpRequest request) {
+        return customerService.verifyEmailOtp(request);
+    }
 
-	@GetMapping("/getCustomerById/{id}")
-	public Customer getCustomerById(@PathVariable Long id, Authentication authentication) {
+    @PostMapping("/resendEmailOtp")
+    public RegistrationResponse resendEmailOtp(
+            @Valid @RequestBody ResendEmailOtpRequest request) {
+        return customerService.resendEmailOtp(request);
+    }
 
-		// Check whether the logged-in user is ADMIN
-		boolean isAdmin = authentication.getAuthorities().stream()
-				.anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
+    @PostMapping("/verifyLoginOtp")
+    public LoginResponse verifyLoginOtp(
+            @Valid @RequestBody VerifyLoginOtpRequest request) {
+        return customerService.verifyLoginOtp(request);
+    }
 
-		return customerService.getCustomerById(id, authentication.getName(), isAdmin);
-	}
+    @PostMapping("/resendLoginOtp")
+    public RegistrationResponse resendLoginOtp(
+            @Valid @RequestBody ResendLoginOtpRequest request) {
+        return customerService.resendLoginOtp(request);
+    }
 
-	@PreAuthorize("hasRole('ADMIN')")
-	@DeleteMapping("/deleteCustomerById/{id}")
-	public String deleteCustomerById(@PathVariable Long id) {
-		customerService.deleteCustomerById(id);
-		return "Customer Id Deleted Successfully";
-	}
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/getAllCustomers")
+    public List<Customer> getAllCustomers() {
+        return customerService.getAllCustomers();
+    }
 
-	@PreAuthorize("hasRole('ADMIN')")
-	@GetMapping("/existsByEmail/{email}")
-	public boolean existsByEmail(@PathVariable String email) {
-		return customerService.existsByEmail(email);
-	}
+    @GetMapping("/getCustomerById/{id}")
+    public Customer getCustomerById(
+            @PathVariable Long id,
+            Authentication authentication) {
 
-	@PreAuthorize("hasRole('ADMIN')")
-	@GetMapping("/getCustomerByEmail/{email}")
-	public Customer getCustomerByEmail(@PathVariable String email) {
-		return customerService.getCustomerByEmail(email);
-	}
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
 
-	@PreAuthorize("hasRole('ADMIN')")
-	@GetMapping("/searchCustomersByName/{name}")
-	public List<Customer> searchCustomersByName(@PathVariable String name) {
-		return customerService.searchCustomersByName(name);
-	}
+        return customerService.getCustomerById(id, authentication.getName(), isAdmin);
+    }
 
-	@PostMapping("/login")
-	public LoginResponse loginCustomer(@Valid @RequestBody LoginRequest request) {
-		return customerService.loginCustomer(request);
-	}
+    @PreAuthorize("hasRole('ADMIN')")
+    @DeleteMapping("/deleteCustomerById/{id}")
+    public String deleteCustomerById(@PathVariable Long id) {
+        customerService.deleteCustomerById(id);
+        return "Customer Id Deleted Successfully";
+    }
 
-	@PutMapping("/updateCustomerById/{id}")
-	public Customer updateCustomerById(@Valid @RequestBody Customer customer, @PathVariable Long id,
-			Authentication authentication) {
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/existsByEmail/{email}")
+    public boolean existsByEmail(@PathVariable String email) {
+        return customerService.existsByEmail(email);
+    }
 
-		// Check whether the logged-in user is ADMIN
-		boolean isAdmin = authentication.getAuthorities().stream()
-				.anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/getCustomerByEmail/{email}")
+    public Customer getCustomerByEmail(@PathVariable String email) {
+        return customerService.getCustomerByEmail(email);
+    }
 
-		return customerService.updateCustomerById(customer, id, authentication.getName(), isAdmin);
-	}
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/searchCustomersByName/{name}")
+    public List<Customer> searchCustomersByName(@PathVariable String name) {
+        return customerService.searchCustomersByName(name);
+    }
 
-	@PutMapping("/updateMyProfile")
-	public Customer updateMyProfile(@Valid @RequestBody UpdateCustomerRequest request, Authentication authentication) {
-		return customerService.updateMyProfile(request, authentication.getName());
+    @PostMapping("/login")
+    public LoginResult loginCustomer(@Valid @RequestBody LoginRequest request) {
+        return customerService.loginCustomer(request);
+    }
 
-	}
+    @PutMapping("/updateCustomerById/{id}")
+    public Customer updateCustomerById(
+            @Valid @RequestBody Customer customer,
+            @PathVariable Long id,
+            Authentication authentication) {
 
-	@PreAuthorize("hasRole('ADMIN')")
-	@PostMapping("/registerAdmin")
-	public Customer registerAdmin(@Valid @RequestBody RegisterAdminRequest request) {
-		return customerService.registerAdmin(request);
-	}
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
 
+        return customerService.updateCustomerById(
+                customer, id, authentication.getName(), isAdmin);
+    }
+
+    @PutMapping("/updateMyProfile")
+    public Customer updateMyProfile(
+            @Valid @RequestBody UpdateCustomerRequest request,
+            Authentication authentication) {
+        return customerService.updateMyProfile(request, authentication.getName());
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/registerAdmin")
+    public Customer registerAdmin(@Valid @RequestBody RegisterAdminRequest request) {
+        return customerService.registerAdmin(request);
+    }
 }

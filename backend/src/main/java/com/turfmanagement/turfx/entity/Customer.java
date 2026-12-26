@@ -56,6 +56,10 @@ public class Customer {
 	private String role = "CUSTOMER";
 
 	@JsonProperty(access = JsonProperty.Access.READ_ONLY)
+@Column(name = "email_verified", nullable = false)
+private boolean emailVerified = true;
+
+	@JsonProperty(access = JsonProperty.Access.READ_ONLY)
 	@Column(nullable = false, updatable = false)
 	private LocalDateTime createdAt;
 

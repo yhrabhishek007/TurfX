@@ -1,6 +1,10 @@
+
 package com.turfmanagement.turfx.service;
 
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -9,59 +13,208 @@ import org.springframework.stereotype.Service;
 
 import com.turfmanagement.turfx.dto.LoginRequest;
 import com.turfmanagement.turfx.dto.LoginResponse;
+import com.turfmanagement.turfx.dto.LoginResult;
 import com.turfmanagement.turfx.dto.RegisterAdminRequest;
+import com.turfmanagement.turfx.dto.RegistrationResponse;
+import com.turfmanagement.turfx.dto.ResendEmailOtpRequest;
+import com.turfmanagement.turfx.dto.ResendLoginOtpRequest;
 import com.turfmanagement.turfx.dto.UpdateCustomerRequest;
+import com.turfmanagement.turfx.dto.VerifyEmailOtpRequest;
+import com.turfmanagement.turfx.dto.VerifyLoginOtpRequest;
 import com.turfmanagement.turfx.entity.Customer;
+import com.turfmanagement.turfx.entity.EmailVerificationOtp;
+import com.turfmanagement.turfx.entity.LoginOtp;
 import com.turfmanagement.turfx.exception.BadRequestException;
 import com.turfmanagement.turfx.exception.BookingConflictException;
 import com.turfmanagement.turfx.exception.ResourceNotFoundException;
 import com.turfmanagement.turfx.repository.BookingRepository;
 import com.turfmanagement.turfx.repository.CustomerRepository;
+import com.turfmanagement.turfx.repository.EmailVerificationOtpRepository;
+import com.turfmanagement.turfx.repository.LoginOtpRepository;
 import com.turfmanagement.turfx.security.JwtService;
 
 @Service
 public class CustomerServiceImpl implements CustomerService {
 
 	private final CustomerRepository customerRepository;
-	private final BookingRepository bookingRepository;
-	private final PasswordEncoder passwordEncoder;
-	private final JwtService jwtService;
+private final BookingRepository bookingRepository;
+private final PasswordEncoder passwordEncoder;
+private final EmailVerificationOtpRepository otpRepository;
+private final EmailService emailService;
+private final LoginOtpRepository loginOtpRepository;
+private final JwtService jwtService;
+
+private final SecureRandom secureRandom = new SecureRandom();
 
 	@Autowired
-	public CustomerServiceImpl(CustomerRepository customerRepository, BookingRepository bookingRepository,
-			PasswordEncoder passwordEncoder, JwtService jwtService) {
+public CustomerServiceImpl(
+        CustomerRepository customerRepository,
+        BookingRepository bookingRepository,
+        PasswordEncoder passwordEncoder,
+        JwtService jwtService,
+        EmailVerificationOtpRepository otpRepository,
+        EmailService emailService,
+        LoginOtpRepository loginOtpRepository) {
 
-		this.customerRepository = customerRepository;
-		this.bookingRepository = bookingRepository;
-		this.passwordEncoder = passwordEncoder;
-		this.jwtService = jwtService;
-	}
+    this.customerRepository = customerRepository;
+    this.bookingRepository = bookingRepository;
+    this.passwordEncoder = passwordEncoder;
+    this.jwtService = jwtService;
+    this.otpRepository = otpRepository;
+    this.emailService = emailService;
+    this.loginOtpRepository = loginOtpRepository;
+}
 
 	@Value("${app.jwt.expiration}")
 	private long jwtExpiration;
 
-	@Override
-	public Customer registerCustomer(Customer customer) {
+	private static final int OTP_LENGTH = 6;
+private static final int OTP_EXPIRY_MINUTES = 5;
+private static final int OTP_RESEND_COOLDOWN_SECONDS = 60;
+private static final int MAX_OTP_ATTEMPTS = 5;
 
-		// Step 1: Check whether email is already registered
-		if (customerRepository.existsByEmail(customer.getEmail())) {
-			throw new BookingConflictException("Email is already registered");
-		}
+private String generateOtp() {
+    return String.format("%0" + OTP_LENGTH + "d",
+            secureRandom.nextInt(1_000_000));
+}
 
-		// Step 2: Assign CUSTOMER role during public registration
-		customer.setRole("CUSTOMER");
+private String generateChallengeToken() {
+    return UUID.randomUUID().toString();
+}
 
-		// Step 3: Hash the customer's password before saving
-		customer.setPasswordHash(passwordEncoder.encode(customer.getPasswordHash()));
 
-		// Step 4: Save customer with hashed password
-		return customerRepository.save(customer);
-	}
+@Override
+public RegistrationResponse registerCustomer(Customer customer) {
+
+    if (customerRepository.existsByEmail(customer.getEmail())) {
+        throw new BookingConflictException("Email is already registered");
+    }
+
+    customer.setRole("CUSTOMER");
+    customer.setPasswordHash(passwordEncoder.encode(customer.getPasswordHash()));
+
+    // New customers must verify their email.
+    customer.setEmailVerified(false);
+
+    Customer savedCustomer = customerRepository.save(customer);
+
+    String otp = generateOtp();
+
+    EmailVerificationOtp otpRecord = new EmailVerificationOtp();
+    otpRecord.setCustomer(savedCustomer);
+    otpRecord.setOtpHash(passwordEncoder.encode(otp));
+    otpRecord.setExpiresAt(LocalDateTime.now().plusMinutes(OTP_EXPIRY_MINUTES));
+    otpRecord.setAttempts(0);
+    otpRecord.setLastSentAt(LocalDateTime.now());
+
+    otpRepository.save(otpRecord);
+
+    emailService.sendEmailVerificationOtp(
+            savedCustomer.getEmail(),
+            savedCustomer.getCustomerName(),
+            otp);
+
+    return new RegistrationResponse(
+            "Registration successful. Please verify your email using the OTP sent to your inbox.",
+            savedCustomer.getEmail());
+}
 
 	@Override
 	public List<Customer> getAllCustomers() {
 		return customerRepository.findAll();
 	}
+
+
+@Override
+public RegistrationResponse verifyEmailOtp(VerifyEmailOtpRequest request) {
+
+    Customer customer = customerRepository.findByEmail(request.getEmail())
+            .orElseThrow(() -> new ResourceNotFoundException("Customer not found"));
+
+    if (customer.isEmailVerified()) {
+        throw new BadRequestException("Email is already verified");
+    }
+
+    EmailVerificationOtp otpRecord = otpRepository
+            .findByCustomerCustomerId(customer.getCustomerId())
+            .orElseThrow(() -> new BadRequestException(
+                    "OTP not found. Please request a new OTP"));
+
+    if (otpRecord.getAttempts() >= MAX_OTP_ATTEMPTS) {
+        throw new BadRequestException(
+                "Maximum OTP attempts exceeded. Please request a new OTP");
+    }
+
+    if (LocalDateTime.now().isAfter(otpRecord.getExpiresAt())) {
+        throw new BadRequestException(
+                "OTP has expired. Please request a new OTP");
+    }
+
+    if (!passwordEncoder.matches(request.getOtp(), otpRecord.getOtpHash())) {
+        otpRecord.setAttempts(otpRecord.getAttempts() + 1);
+        otpRepository.save(otpRecord);
+
+        throw new BadRequestException("Invalid OTP. Please try again");
+    }
+
+    customer.setEmailVerified(true);
+    customerRepository.save(customer);
+
+    otpRepository.delete(otpRecord);
+
+    return new RegistrationResponse(
+            "Email verified successfully! You can now log in to TurfX.",
+            customer.getEmail());
+}
+
+@Override
+public RegistrationResponse resendEmailOtp(ResendEmailOtpRequest request) {
+
+    Customer customer = customerRepository.findByEmail(request.getEmail())
+            .orElseThrow(() -> new ResourceNotFoundException("Customer not found"));
+
+    if (customer.isEmailVerified()) {
+        throw new BadRequestException("Email is already verified");
+    }
+
+    EmailVerificationOtp otpRecord = otpRepository
+            .findByCustomerCustomerId(customer.getCustomerId())
+            .orElse(null);
+
+    if (otpRecord != null) {
+
+        LocalDateTime nextAllowedTime = otpRecord.getLastSentAt()
+                .plusSeconds(OTP_RESEND_COOLDOWN_SECONDS);
+
+        if (LocalDateTime.now().isBefore(nextAllowedTime)) {
+            throw new BadRequestException(
+                    "Please wait before requesting another OTP");
+        }
+
+    } else {
+        otpRecord = new EmailVerificationOtp();
+        otpRecord.setCustomer(customer);
+    }
+
+    String otp = generateOtp();
+
+    otpRecord.setOtpHash(passwordEncoder.encode(otp));
+    otpRecord.setExpiresAt(LocalDateTime.now().plusMinutes(OTP_EXPIRY_MINUTES));
+    otpRecord.setAttempts(0);
+    otpRecord.setLastSentAt(LocalDateTime.now());
+
+    otpRepository.save(otpRecord);
+
+    emailService.sendEmailVerificationOtp(
+            customer.getEmail(),
+            customer.getCustomerName(),
+            otp);
+
+    return new RegistrationResponse(
+            "A new verification OTP has been sent to your email.",
+            customer.getEmail());
+}
+
 
 	@Override
 	public Customer getCustomerById(Long id, String email, boolean isAdmin) {
@@ -164,25 +317,161 @@ public class CustomerServiceImpl implements CustomerService {
 		return customerRepository.findByCustomerNameContainingIgnoreCase(name);
 	}
 
-	@Override
-	public LoginResponse loginCustomer(LoginRequest request) {
 
-		// Step 1: Find customer using email
-		Customer customer = customerRepository.findByEmail(request.getEmail())
-				.orElseThrow(() -> new BadRequestException("Invalid email or password"));
+@Override
+public LoginResult loginCustomer(LoginRequest request) {
 
-		// Step 2: Verify entered password against stored BCrypt hash
-		if (!passwordEncoder.matches(request.getPassword(), customer.getPasswordHash())) {
-			throw new BadRequestException("Invalid email or password");
-		}
+    Customer customer = customerRepository.findByEmail(request.getEmail())
+            .orElseThrow(() -> new BadRequestException("Invalid email or password"));
 
-		// Step 3: Generate JWT token after successful login
-		String token = jwtService.generateToken(customer.getEmail());
+    if (!passwordEncoder.matches(request.getPassword(), customer.getPasswordHash())) {
+        throw new BadRequestException("Invalid email or password");
+    }
 
-		// Step 4: Return token and customer details
-		return new LoginResponse(token, "Bearer", jwtExpiration / 1000, customer.getCustomerId(),
-				customer.getCustomerName(), customer.getEmail(), customer.getRole());
-	}
+    // ADMIN accounts receive JWT immediately.
+    if ("ADMIN".equals(customer.getRole())) {
+
+        String token = jwtService.generateToken(customer.getEmail());
+
+        return new LoginResult(
+                "Login successful",
+                customer.getEmail(),
+                false,
+                null,
+                token,
+                "Bearer",
+                jwtExpiration / 1000,
+                customer.getCustomerId(),
+                customer.getCustomerName(),
+                customer.getRole());
+    }
+
+    // Only CUSTOMER accounts are allowed through this login flow.
+    if (!"CUSTOMER".equals(customer.getRole())) {
+        throw new BadRequestException("Unauthorized user role");
+    }
+
+    if (!customer.isEmailVerified()) {
+        throw new BadRequestException("Please verify your email before logging in");
+    }
+
+    // Generate login OTP.
+    String otp = generateOtp();
+    String challengeToken = generateChallengeToken();
+
+    LoginOtp otpRecord = new LoginOtp();
+    otpRecord.setCustomer(customer);
+    otpRecord.setOtpHash(passwordEncoder.encode(otp));
+    otpRecord.setChallengeToken(challengeToken);
+    otpRecord.setExpiresAt(LocalDateTime.now().plusMinutes(OTP_EXPIRY_MINUTES));
+    otpRecord.setAttempts(0);
+    otpRecord.setLastSentAt(LocalDateTime.now());
+
+    loginOtpRepository.save(otpRecord);
+
+    emailService.sendLoginOtp(
+            customer.getEmail(),
+            customer.getCustomerName(),
+            otp);
+
+    // No JWT is returned until OTP verification succeeds.
+    return new LoginResult(
+            "Login OTP sent successfully",
+            customer.getEmail(),
+            true,
+            challengeToken,
+            null,
+            null,
+            0,
+            customer.getCustomerId(),
+            customer.getCustomerName(),
+            customer.getRole());
+}
+
+
+@Override
+public LoginResponse verifyLoginOtp(VerifyLoginOtpRequest request) {
+
+    LoginOtp otpRecord = loginOtpRepository
+            .findByChallengeToken(request.getChallengeToken())
+            .orElseThrow(() -> new BadRequestException("Invalid login challenge"));
+
+    Customer customer = otpRecord.getCustomer();
+
+    if (otpRecord.getAttempts() >= MAX_OTP_ATTEMPTS) {
+        loginOtpRepository.delete(otpRecord);
+        throw new BadRequestException("Maximum OTP attempts exceeded. Please log in again");
+    }
+
+    if (LocalDateTime.now().isAfter(otpRecord.getExpiresAt())) {
+        loginOtpRepository.delete(otpRecord);
+        throw new BadRequestException("Login OTP has expired. Please log in again");
+    }
+
+    if (!passwordEncoder.matches(request.getOtp(), otpRecord.getOtpHash())) {
+        otpRecord.setAttempts(otpRecord.getAttempts() + 1);
+        loginOtpRepository.save(otpRecord);
+
+        throw new BadRequestException("Invalid OTP. Please try again");
+    }
+
+    String token = jwtService.generateToken(customer.getEmail());
+
+    loginOtpRepository.delete(otpRecord);
+
+    return new LoginResponse(
+            token,
+            "Bearer",
+            jwtExpiration / 1000,
+            customer.getCustomerId(),
+            customer.getCustomerName(),
+            customer.getEmail(),
+            customer.getRole());
+}
+
+@Override
+public RegistrationResponse resendLoginOtp(ResendLoginOtpRequest request) {
+
+    LoginOtp otpRecord = loginOtpRepository
+            .findByChallengeToken(request.getChallengeToken())
+            .orElseThrow(() -> new BadRequestException("Invalid login challenge"));
+
+    if (otpRecord.getAttempts() >= MAX_OTP_ATTEMPTS
+            || LocalDateTime.now().isAfter(otpRecord.getExpiresAt())) {
+
+        loginOtpRepository.delete(otpRecord);
+
+        throw new BadRequestException("Login OTP expired or maximum attempts exceeded. Please log in again");
+    }
+
+    LocalDateTime nextAllowedTime = otpRecord.getLastSentAt()
+            .plusSeconds(OTP_RESEND_COOLDOWN_SECONDS);
+
+    if (LocalDateTime.now().isBefore(nextAllowedTime)) {
+        throw new BadRequestException("Please wait before requesting another OTP");
+    }
+
+    Customer customer = otpRecord.getCustomer();
+
+    String otp = generateOtp();
+
+    otpRecord.setOtpHash(passwordEncoder.encode(otp));
+    otpRecord.setExpiresAt(LocalDateTime.now().plusMinutes(OTP_EXPIRY_MINUTES));
+    otpRecord.setAttempts(0);
+    otpRecord.setLastSentAt(LocalDateTime.now());
+
+    loginOtpRepository.save(otpRecord);
+
+    emailService.sendLoginOtp(
+            customer.getEmail(),
+            customer.getCustomerName(),
+            otp);
+
+    return new RegistrationResponse(
+            "A new login OTP has been sent to your email.",
+            customer.getEmail());
+}
+
 
 	public String generatePasswordHash(String password) {
 		return passwordEncoder.encode(password);
@@ -194,7 +483,7 @@ public class CustomerServiceImpl implements CustomerService {
 				.orElseThrow(() -> new ResourceNotFoundException("Customer not found with email: " + email));
 		customer.setCustomerName(request.getCustomerName());
 		customer.setPhone(request.getPhone());
-		return null;
+return customerRepository.save(customer);
 	}
 
 	@Override
