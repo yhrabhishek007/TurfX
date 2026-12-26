@@ -1,3 +1,4 @@
+
 package com.turfmanagement.turfx.repository;
 
 import java.time.LocalDate;
@@ -6,7 +7,6 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -15,8 +15,6 @@ import com.turfmanagement.turfx.entity.Booking;
 import com.turfmanagement.turfx.entity.BookingStatus;
 import com.turfmanagement.turfx.entity.PaymentStatus;
 
-import jakarta.persistence.LockModeType;
-
 @Repository
 public interface BookingRepository extends JpaRepository<Booking, Long> {
 
@@ -24,12 +22,13 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 
 	List<Booking> findByTurf_TurfId(Long turfId);
 
-	boolean existsByTurf_TurfIdAndBookingDateAndBookingStatusAndStartTimeLessThanAndEndTimeGreaterThan(Long turfId,
-			LocalDate bookingDate, BookingStatus bookingStatus, LocalTime requestedEnd, LocalTime requestedStart);
+	boolean existsByTurf_TurfIdAndBookingDateAndBookingStatusAndStartTimeLessThanAndEndTimeGreaterThan(
+			Long turfId, LocalDate bookingDate, BookingStatus bookingStatus,
+			LocalTime requestedEnd, LocalTime requestedStart);
 
 	boolean existsByTurf_TurfIdAndBookingDateAndBookingStatusAndStartTimeLessThanAndEndTimeGreaterThanAndBookingIdNot(
-			Long turfId, LocalDate bookingDate, BookingStatus bookingStatus, LocalTime requestedEnd,
-			LocalTime requestedStart, Long bookingId);
+			Long turfId, LocalDate bookingDate, BookingStatus bookingStatus,
+			LocalTime requestedEnd, LocalTime requestedStart, Long bookingId);
 
 	boolean existsByTurf_TurfId(Long turfId);
 
@@ -37,15 +36,12 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 
 	Optional<Booking> findByRazorpayOrderId(String razorpayOrderId);
 
-	List<Booking> findByBookingStatusAndPaymentStatus(BookingStatus bookingStatus, PaymentStatus paymentStatus);
+	List<Booking> findByBookingStatusAndPaymentStatus(
+			BookingStatus bookingStatus, PaymentStatus paymentStatus);
 
-	@Lock(LockModeType.PESSIMISTIC_WRITE)
-	@Query("SELECT b FROM Booking b WHERE b.bookingId = :bookingId")
+	@Query(value = "SELECT * FROM bookings WHERE booking_id = :bookingId FOR UPDATE", nativeQuery = true)
 	Optional<Booking> findByIdWithLock(@Param("bookingId") Long bookingId);
-	
-	@Lock(LockModeType.PESSIMISTIC_WRITE)
-	@Query("SELECT b FROM Booking b WHERE b.razorpayOrderId = :orderId")
-	Optional<Booking> findByRazorpayOrderIdWithLock(
-	        @Param("orderId") String orderId
-	);
+
+	@Query(value = "SELECT * FROM bookings WHERE razorpay_order_id = :orderId FOR UPDATE", nativeQuery = true)
+	Optional<Booking> findByRazorpayOrderIdWithLock(@Param("orderId") String orderId);
 }
