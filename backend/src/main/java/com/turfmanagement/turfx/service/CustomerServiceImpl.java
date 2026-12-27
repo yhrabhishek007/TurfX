@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.turfmanagement.turfx.dto.LoginRequest;
 import com.turfmanagement.turfx.dto.LoginResponse;
@@ -83,6 +84,7 @@ public class CustomerServiceImpl implements CustomerService {
 	}
 
 	@Override
+	@Transactional
 	public RegistrationResponse registerCustomer(Customer customer) {
 
 		// 1. Check whether the email is already registered.
@@ -178,6 +180,7 @@ public class CustomerServiceImpl implements CustomerService {
 	}
 
 	@Override
+	@Transactional
 	public RegistrationResponse resendEmailOtp(ResendEmailOtpRequest request) {
 
 		Customer customer = customerRepository.findByEmail(request.getEmail())
@@ -327,6 +330,7 @@ public class CustomerServiceImpl implements CustomerService {
 	}
 
 	@Override
+	@Transactional
 	public LoginResult loginCustomer(LoginRequest request) {
 
 		Customer customer = customerRepository.findByEmail(request.getEmail())
@@ -367,11 +371,21 @@ public class CustomerServiceImpl implements CustomerService {
 		String otp = generateOtp();
 		String challengeToken = generateChallengeToken();
 
-		LoginOtp otpRecord = new LoginOtp();
-		otpRecord.setCustomer(customer);
+		// Find the existing OTP record for this customer.
+		// Create a new record only if one does not exist.
+		LoginOtp otpRecord = loginOtpRepository
+				.findByCustomerCustomerId(customer.getCustomerId())
+				.orElseGet(() -> {
+					LoginOtp newRecord = new LoginOtp();
+					newRecord.setCustomer(customer);
+					return newRecord;
+				});
+
+		// Update the existing or newly created OTP record.
 		otpRecord.setOtpHash(passwordEncoder.encode(otp));
 		otpRecord.setChallengeToken(challengeToken);
-		otpRecord.setExpiresAt(LocalDateTime.now().plusMinutes(OTP_EXPIRY_MINUTES));
+		otpRecord.setExpiresAt(
+				LocalDateTime.now().plusMinutes(OTP_EXPIRY_MINUTES));
 		otpRecord.setAttempts(0);
 		otpRecord.setLastSentAt(LocalDateTime.now());
 
@@ -437,6 +451,7 @@ public class CustomerServiceImpl implements CustomerService {
 	}
 
 	@Override
+	@Transactional
 	public RegistrationResponse resendLoginOtp(ResendLoginOtpRequest request) {
 
 		LoginOtp otpRecord = loginOtpRepository
