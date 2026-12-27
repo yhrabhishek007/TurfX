@@ -4,9 +4,11 @@ package com.turfmanagement.turfx.event;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.scheduling.annotation.Async;
 
 import com.turfmanagement.turfx.enums.NotificationType;
 import com.turfmanagement.turfx.service.EmailService;
@@ -27,6 +29,7 @@ public class PaymentEmailListener {
 		this.notificationService = notificationService;
 	}
 
+	@Async
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	public void handlePaymentSuccessful(PaymentSuccessfulEvent event) {
 
