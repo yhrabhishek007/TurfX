@@ -1,90 +1,67 @@
 
 package com.turfmanagement.turfx.service;
 
-import java.io.IOException;
 import java.math.BigDecimal;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Map;
+
+import jakarta.mail.internet.MimeMessage;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
-
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 @Service
 public class EmailService {
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final JavaMailSender mailSender;
 
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
-            .build();
+    @Value("${app.mail.from}")
+    private String senderEmail;
 
+    @Value("${app.mail.sender-name:TurfX}")
+    private String senderName;
 
-// Resend API Configuration
-@Value("${RESEND_API_KEY:}")
-private String resendApiKey;
+    public EmailService(JavaMailSender mailSender) {
+        this.mailSender = mailSender;
+    }
 
-@Value("${RESEND_FROM_EMAIL:onboarding@resend.dev}")
-private String senderEmail;
-
-    // Common method to send email through Resend API
+    // Common method to send emails through Gmail SMTP
     private void sendEmail(String recipient, String subject, String body) {
 
-        if (resendApiKey == null || resendApiKey.isBlank()) {
-            throw new IllegalStateException("RESEND_API_KEY is not configured.");
-        }
-
         try {
-            Map<String, Object> emailData = Map.of(
-                    "from", senderEmail,
-                    "to", new String[]{recipient},
-                    "subject", subject,
-                    "text", body
-            );
+            MimeMessage message = mailSender.createMimeMessage();
 
-            String requestBody = objectMapper.writeValueAsString(emailData);
+            MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
 
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create("https://api.resend.com/emails"))
-                    .header("Authorization", "Bearer " + resendApiKey)
-                    .header("Content-Type", "application/json")
-                    .timeout(Duration.ofSeconds(20))
-                    .POST(HttpRequest.BodyPublishers.ofString(requestBody))
-                    .build();
+            helper.setFrom(senderEmail, senderName);
+            helper.setTo(recipient);
+            helper.setSubject(subject);
+            helper.setText(body, false);
 
-            HttpResponse<String> response = httpClient.send(
-                    request,
-                    HttpResponse.BodyHandlers.ofString()
-            );
+            mailSender.send(message);
 
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new IllegalStateException(
-                        "Resend email failed. HTTP status: "
-                                + response.statusCode()
-                                + ", Response: " + response.body()
-                );
-            }
-
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Failed to prepare email request.", e);
-
-        } catch (IOException e) {
-            throw new IllegalStateException("Unable to connect to Resend API.", e);
-
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Email sending was interrupted.", e);
+        } catch (Exception e) {
+            throw new IllegalStateException(
+                    "Failed to send email to " + recipient, e);
         }
     }
+
+    /*
+     * FUTURE UPGRADE: RESEND EMAIL IMPLEMENTATION
+     *
+     * Original Resend implementation is preserved here.
+     * To reactivate Resend in the future, restore its imports,
+     * configuration and HTTP request implementation.
+     *
+     * Resend API endpoint:
+     * https://api.resend.com/emails
+     *
+     * Authentication:
+     * Bearer RESEND_API_KEY
+     */
 
     // Send test email
     public void sendTestEmail(String recipient) {
@@ -113,6 +90,7 @@ private String senderEmail;
             BigDecimal totalAmount) {
 
         DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy");
+
         DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("hh:mm a");
 
         String subject = "TurfX - Booking Received | Payment Pending";
@@ -151,6 +129,7 @@ private String senderEmail;
             String razorpayPaymentId) {
 
         DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy");
+
         DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("hh:mm a");
 
         String subject = "TurfX - Payment Successful | Booking Confirmed";
@@ -193,6 +172,7 @@ private String senderEmail;
             String paymentStatus) {
 
         DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy");
+
         DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("hh:mm a");
 
         String subject = "TurfX - Booking Cancelled | Cancellation Confirmation";
