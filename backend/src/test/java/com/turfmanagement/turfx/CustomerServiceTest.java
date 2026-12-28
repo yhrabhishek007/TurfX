@@ -27,6 +27,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.context.ApplicationEventPublisher;
 
 import com.turfmanagement.turfx.dto.LoginRequest;
 import com.turfmanagement.turfx.dto.LoginResponse;
@@ -34,6 +35,8 @@ import com.turfmanagement.turfx.dto.LoginResult;
 import com.turfmanagement.turfx.dto.RegistrationResponse;
 import com.turfmanagement.turfx.entity.Customer;
 import com.turfmanagement.turfx.entity.EmailVerificationOtp;
+import com.turfmanagement.turfx.event.EmailVerificationOtpEmailEvent;
+import com.turfmanagement.turfx.event.LoginOtpEmailEvent;
 import com.turfmanagement.turfx.exception.BadRequestException;
 import com.turfmanagement.turfx.exception.BookingConflictException;
 import com.turfmanagement.turfx.exception.ResourceNotFoundException;
@@ -43,7 +46,6 @@ import com.turfmanagement.turfx.repository.EmailVerificationOtpRepository;
 import com.turfmanagement.turfx.repository.LoginOtpRepository;
 import com.turfmanagement.turfx.security.JwtService;
 import com.turfmanagement.turfx.service.CustomerServiceImpl;
-import com.turfmanagement.turfx.service.EmailService;
 
 @ExtendWith(MockitoExtension.class)
 class CustomerServiceTest {
@@ -67,7 +69,7 @@ class CustomerServiceTest {
 	private LoginOtpRepository loginOtpRepository;
 
 	@Mock
-	private EmailService emailService;
+	private ApplicationEventPublisher eventPublisher;
 
 	@InjectMocks
 	private CustomerServiceImpl customerService;
@@ -112,10 +114,8 @@ class CustomerServiceTest {
 		verify(customerRepository).save(customer);
 		verify(otpRepository).save(any(EmailVerificationOtp.class));
 
-		verify(emailService).sendEmailVerificationOtp(
-				eq("abhishek@gmail.com"),
-				eq("Abhishek"),
-				anyString());
+		verify(eventPublisher).publishEvent(
+				any(EmailVerificationOtpEmailEvent.class));
 	}
 
 	// Test 2: Customer role should automatically be CUSTOMER
@@ -230,10 +230,8 @@ class CustomerServiceTest {
 		assertNotNull(response.getChallengeToken());
 		assertEquals(null, response.getToken());
 
-		verify(emailService).sendLoginOtp(
-				eq("abhishek@gmail.com"),
-				eq("Abhishek"),
-				anyString());
+		verify(eventPublisher).publishEvent(
+				any(LoginOtpEmailEvent.class));
 
 		verify(jwtService, never()).generateToken(anyString());
 	}
@@ -301,8 +299,6 @@ class CustomerServiceTest {
 		assertEquals("generated.jwt.token", response.getToken());
 
 		verify(jwtService).generateToken("abhishek@gmail.com");
-		verify(emailService, never()).sendLoginOtp(
-				anyString(), anyString(), anyString());
 	}
 
 	// Test 10: Admin login response should contain correct token expiry

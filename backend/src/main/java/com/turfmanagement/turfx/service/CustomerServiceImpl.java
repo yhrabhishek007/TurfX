@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +34,8 @@ import com.turfmanagement.turfx.repository.CustomerRepository;
 import com.turfmanagement.turfx.repository.EmailVerificationOtpRepository;
 import com.turfmanagement.turfx.repository.LoginOtpRepository;
 import com.turfmanagement.turfx.security.JwtService;
+import com.turfmanagement.turfx.event.LoginOtpEmailEvent;
+import com.turfmanagement.turfx.event.EmailVerificationOtpEmailEvent;
 
 @Service
 public class CustomerServiceImpl implements CustomerService {
@@ -41,9 +44,9 @@ public class CustomerServiceImpl implements CustomerService {
 	private final BookingRepository bookingRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final EmailVerificationOtpRepository otpRepository;
-	private final EmailService emailService;
 	private final LoginOtpRepository loginOtpRepository;
 	private final JwtService jwtService;
+	private final ApplicationEventPublisher eventPublisher;
 
 	private final SecureRandom secureRandom = new SecureRandom();
 
@@ -54,16 +57,16 @@ public class CustomerServiceImpl implements CustomerService {
 			PasswordEncoder passwordEncoder,
 			JwtService jwtService,
 			EmailVerificationOtpRepository otpRepository,
-			EmailService emailService,
-			LoginOtpRepository loginOtpRepository) {
+			LoginOtpRepository loginOtpRepository,
+			ApplicationEventPublisher eventPublisher) {
 
 		this.customerRepository = customerRepository;
 		this.bookingRepository = bookingRepository;
 		this.passwordEncoder = passwordEncoder;
 		this.jwtService = jwtService;
 		this.otpRepository = otpRepository;
-		this.emailService = emailService;
 		this.loginOtpRepository = loginOtpRepository;
+		this.eventPublisher = eventPublisher;
 	}
 
 	@Value("${app.jwt.expiration}")
@@ -121,10 +124,11 @@ public class CustomerServiceImpl implements CustomerService {
 		otpRepository.save(otpRecord);
 
 		// 8. Send the OTP to the customer's email.
-		emailService.sendEmailVerificationOtp(
-				savedCustomer.getEmail(),
-				savedCustomer.getCustomerName(),
-				otp);
+		eventPublisher.publishEvent(
+				new EmailVerificationOtpEmailEvent(
+						savedCustomer.getEmail(),
+						savedCustomer.getCustomerName(),
+						otp));
 
 		// 9. Return registration response.
 		return new RegistrationResponse(
@@ -218,10 +222,11 @@ public class CustomerServiceImpl implements CustomerService {
 
 		otpRepository.save(otpRecord);
 
-		emailService.sendEmailVerificationOtp(
-				customer.getEmail(),
-				customer.getCustomerName(),
-				otp);
+		eventPublisher.publishEvent(
+				new EmailVerificationOtpEmailEvent(
+						customer.getEmail(),
+						customer.getCustomerName(),
+						otp));
 
 		return new RegistrationResponse(
 				"A new verification OTP has been sent to your email.",
@@ -391,10 +396,11 @@ public class CustomerServiceImpl implements CustomerService {
 
 		loginOtpRepository.save(otpRecord);
 
-		emailService.sendLoginOtp(
-				customer.getEmail(),
-				customer.getCustomerName(),
-				otp);
+		eventPublisher.publishEvent(
+				new LoginOtpEmailEvent(
+						customer.getEmail(),
+						customer.getCustomerName(),
+						otp));
 
 		// No JWT is returned until OTP verification succeeds.
 		return new LoginResult(
@@ -484,10 +490,11 @@ public class CustomerServiceImpl implements CustomerService {
 
 		loginOtpRepository.save(otpRecord);
 
-		emailService.sendLoginOtp(
-				customer.getEmail(),
-				customer.getCustomerName(),
-				otp);
+		eventPublisher.publishEvent(
+				new LoginOtpEmailEvent(
+						customer.getEmail(),
+						customer.getCustomerName(),
+						otp));
 
 		return new RegistrationResponse(
 				"A new login OTP has been sent to your email.",
