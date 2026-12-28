@@ -5,63 +5,122 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Map;
 
 import jakarta.mail.internet.MimeMessage;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
 
 @Service
 public class EmailService {
 
+    private static final Logger logger = LoggerFactory.getLogger(EmailService.class);
+
     private final JavaMailSender mailSender;
 
+    private final RestClient resendClient;
+
+    @Value("${resend.api.key:}")
+    private String resendApiKey;
+
     @Value("${app.mail.from}")
-    private String senderEmail;
+    private String resendSenderEmail;
+
+    @Value("${spring.mail.username:}")
+    private String gmailSenderEmail;
 
     @Value("${app.mail.sender-name:TurfX}")
     private String senderName;
 
     public EmailService(JavaMailSender mailSender) {
         this.mailSender = mailSender;
+
+        this.resendClient = RestClient.builder()
+                .baseUrl("https://api.resend.com")
+                .build();
     }
 
-    // Common method to send emails through Gmail SMTP
+    // Common method: Resend first, Gmail SMTP as fallback
     private void sendEmail(String recipient, String subject, String body) {
 
         try {
-            MimeMessage message = mailSender.createMimeMessage();
 
-            MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
+            sendUsingResend(recipient, subject, body);
 
-            helper.setFrom(senderEmail, senderName);
-            helper.setTo(recipient);
-            helper.setSubject(subject);
-            helper.setText(body, false);
+            logger.info("Email successfully sent using Resend.");
 
-            mailSender.send(message);
+        } catch (Exception resendException) {
 
-        } catch (Exception e) {
-            throw new IllegalStateException(
-                    "Failed to send email to " + recipient, e);
+            logger.error(
+                    "Resend email delivery failed. Trying Gmail SMTP fallback.",
+                    resendException);
+
+            try {
+
+                sendUsingGmail(recipient, subject, body);
+
+                logger.info("Email successfully sent using Gmail SMTP.");
+
+            } catch (Exception gmailException) {
+
+                logger.error(
+                        "Both Resend and Gmail email delivery failed.");
+
+                IllegalStateException exception = new IllegalStateException(
+                        "Failed to send email to " + recipient,
+                        resendException);
+
+                exception.addSuppressed(gmailException);
+
+                throw exception;
+            }
         }
     }
 
-    /*
-     * FUTURE UPGRADE: RESEND EMAIL IMPLEMENTATION
-     *
-     * Original Resend implementation is preserved here.
-     * To reactivate Resend in the future, restore its imports,
-     * configuration and HTTP request implementation.
-     *
-     * Resend API endpoint:
-     * https://api.resend.com/emails
-     *
-     * Authentication:
-     * Bearer RESEND_API_KEY
-     */
+    // Send email through Resend HTTPS API
+    private void sendUsingResend(
+            String recipient,
+            String subject,
+            String body) {
+
+        resendClient.post()
+                .uri("/emails")
+                .header("Authorization", "Bearer " + resendApiKey)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of(
+                        "from", senderName + " <" + resendSenderEmail + ">",
+                        "to", List.of(recipient),
+                        "subject", subject,
+                        "text", body))
+                .retrieve()
+                .toBodilessEntity();
+    }
+
+    // Send email through Gmail SMTP
+    private void sendUsingGmail(
+            String recipient,
+            String subject,
+            String body) throws Exception {
+
+        MimeMessage message = mailSender.createMimeMessage();
+
+        MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
+
+        helper.setFrom(gmailSenderEmail, senderName);
+        helper.setTo(recipient);
+        helper.setSubject(subject);
+        helper.setText(body, false);
+
+        mailSender.send(message);
+    }
 
     // Send test email
     public void sendTestEmail(String recipient) {
